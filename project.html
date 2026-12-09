@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#080b13" />
+  <meta name="description" content="Project case study by Purnashish Atroliya — architecture, problem statement, solution, and technology stack." />
+  <title>Project Case Study — Purnashish Atroliya</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307090f'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='28' fill='%23f3f6ff'%3EPA%3Ctspan fill='%236d8cff'%3E.%3C/tspan%3E%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#detail">Skip to case study</a>
+  <div class="noise" aria-hidden="true"></div>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/index.html">PA<span>.</span></a>
+    <button class="menu-toggle" id="menuToggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav">☰</button>
+    <nav id="nav" aria-label="Case study navigation">
+      <a href="/index.html#about">About</a>
+      <a href="/index.html#work">Selected work</a>
+      <a href="/index.html#qna">Ask. Learn. Build.</a>
+      <a href="/index.html#query" class="nav-cta">Ask a Query ↗</a>
+    </nav>
+  </header>
+
+  <main class="project-detail section-wrap">
+    <a class="back-link" href="/index.html#work">← BACK TO SELECTED WORK</a>
+    <div id="detail"></div>
+  </main>
+
+  <footer class="footer">
+    <div class="section-wrap footer-inner">
+      <a class="brand" href="/index.html">PA<span>.</span></a>
+      <span>© <span id="year"></span> Purnashish Atroliya</span>
+      <div class="footer-links">
+        <a href="https://github.com/Purnashish07" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://www.linkedin.com/in/purnashish-atroliya-33781936b/" target="_blank" rel="noreferrer">LinkedIn</a>
+        <a href="mailto:purnashatroliya0116@gmail.com">Email</a>
+        <a href="/admin">Admin</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/projects.js"></script>
+  <script>
+    (function () {
+      const menuToggle = document.getElementById("menuToggle");
+      const nav = document.getElementById("nav");
+      if (menuToggle && nav) {
+        menuToggle.addEventListener("click", () => {
+          const open = nav.classList.toggle("open");
+          menuToggle.setAttribute("aria-expanded", String(open));
+        });
+      }
+
+      document.getElementById("year").textContent = new Date().getFullYear();
+
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      const params = new URLSearchParams(location.search);
+      let id = params.get("id");
+      if (!id && location.pathname.startsWith("/projects/")) {
+        id = decodeURIComponent(location.pathname.replace("/projects/", "").replace(/\/+$/, ""));
+      }
+
+      const p = (window.PORTFOLIO_PROJECTS || []).find((x) => x.id === id);
+      const root = document.getElementById("detail");
+
+      if (!p) {
+        root.innerHTML =
+          '<div class="detail-hero"><h1>Project not found.</h1><p class="detail-lede">The requested case study could not be located.</p><a class="button button-primary" href="/index.html#work">Return to projects ↗</a></div>';
+        return;
+      }
+
+      document.title = p.name + " — Case Study | Purnashish Atroliya";
+
+      const featuresHtml = (p.features || [])
+        .map((f) => `<li>${esc(f)}</li>`)
+        .join("");
+
+      const stackHtml = (p.stack || [])
+        .map((s) => `<span>${esc(s)}</span>`)
+        .join("");
+
+      root.innerHTML = `
+        <div class="detail-hero">
+          <div class="detail-meta-bar">
+            <p class="section-index">PROJECT CASE STUDY / ${esc(p.type)}</p>
+            <span class="status-pill">${esc(p.statusLabel || "Project")}</span>
+          </div>
+          <div class="detail-visual visual-${esc(p.category)}">
+            <span class="visual-grid" aria-hidden="true"></span>
+            <span class="visual-mark">${esc(p.mark)}</span>
+            <span class="visual-type">${esc(p.type)}</span>
+          </div>
+          <h1>${esc(p.name)}<span class="blue">.</span></h1>
+          <p class="detail-lede">${esc(p.summary)}</p>
+          <div class="detail-links">
+            <a class="button button-primary" href="${esc(p.repo)}" target="_blank" rel="noreferrer">Explore GitHub repository ↗</a>
+            ${p.demo ? `<a class="button button-ghost" href="${esc(p.demo)}" target="_blank" rel="noreferrer">Open live demo ↗</a>` : ""}
+            ${p.video ? `<a class="button button-ghost" href="${esc(p.video)}" target="_blank" rel="noreferrer">Watch walkthrough ↗</a>` : ""}
+            <a class="button button-ghost" href="/index.html#query">Ask about this project →</a>
+          </div>
+        </div>
+
+        <div class="detail-sections">
+          <div class="detail-body">
+            <div><p class="section-index">01 / OVERVIEW</p><h2>Project Overview</h2></div>
+            <div>
+              <p>${esc(p.detail)}</p>
+              <p class="scope-note">Scope accuracy note: This case study reflects the project's public repository documentation. Prototypes and hackathon MVPs are presented strictly as documented without unverified production metrics.</p>
+            </div>
+          </div>
+
+          <div class="detail-body">
+            <div><p class="section-index">02 / PROBLEM &amp; SOLUTION</p><h2>Why &amp; How</h2></div>
+            <div class="two-col-detail">
+              <div class="detail-card">
+                <span class="tile-label">PROBLEM STATEMENT</span>
+                <p>${esc(p.problem)}</p>
+              </div>
+              <div class="detail-card">
+                <span class="tile-label">SOLUTION APPROACH</span>
+                <p>${esc(p.solution)}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-body">
+            <div><p class="section-index">03 / CAPABILITIES</p><h2>Key Features</h2></div>
+            <div>
+              <ul class="feature-list">${featuresHtml}</ul>
+            </div>
+          </div>
+
+          <div class="detail-body">
+            <div><p class="section-index">04 / ARCHITECTURE</p><h2>Implementation &amp; Stack</h2></div>
+            <div>
+              <p>${esc(p.implementation)}</p>
+              <div class="detail-stack">
+                <p class="section-index">TECHNOLOGY STACK</p>
+                <div class="tag-row">${stackHtml}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+const path = require('node:path');
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+const cookieParser = require('cookie-parser');
+const { config } = require('./config/env');
+const { initDb } = require('./db');
+const { ensureBootstrapAdminIfRequested } = require('./services/auth');
+const publicRoutes = require('./routes/public');
+const adminAuthRoutes = require('./routes/adminAuth');
+const adminQueryRoutes = require('./routes/adminQueries');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+// Explicit allowlist of public static files so server code, .env, and SQLite DB can NEVER be served.
+const PUBLIC_STATIC_FILES = new Map([
+  ['/', 'index.html'],
+  ['/index.html', 'index.html'],
+  ['/project.html', 'project.html'],
+  ['/projects.js', 'projects.js'],
+  ['/script.js', 'script.js'],
+  ['/styles.css', 'styles.css'],
+  ['/admin', 'admin.html'],
+  ['/admin.html', 'admin.html'],
+  ['/admin.js', 'admin.js'],
+  ['/admin.css', 'admin.css']
+]);
+
+function createApp() {
+  const app = express();
+
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          connectSrc: ["'self'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"]
+        }
+      },
+      crossOriginEmbedderPolicy: false
+    })
+  );
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        if (config.allowedOrigins.includes(origin) || origin === config.siteUrl) {
+          return callback(null, true);
+        }
+        return callback(new Error('Origin not allowed by CORS policy.'));
+      },
+      credentials: true
+    })
+  );
+
+  app.use(express.json({ limit: '64kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '64kb' }));
+  app.use(cookieParser());
+
+  // Ensure DB & optional bootstrap admin are ready before handling API/page requests
+  app.use(async (req, res, next) => {
+    try {
+      await initDb();
+      await ensureBootstrapAdminIfRequested();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Static media assets only
+  app.use(
+    '/assets',
+    express.static(path.join(ROOT_DIR, 'assets'), {
+      maxAge: config.isProduction ? '7d' : 0,
+      fallthrough: true
+    })
+  );
+
+  // API Routes
+  app.use('/api', publicRoutes);
+  app.use('/api/admin', adminAuthRoutes);
+  app.use('/api/admin', adminQueryRoutes);
+
+  // Explicit frontend routes
+  for (const [routePath, filename] of PUBLIC_STATIC_FILES.entries()) {
+    app.get(routePath, (req, res) => {
+      if (routePath.startsWith('/admin')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      } else if (filename.endsWith('.html') || filename.endsWith('.css') || filename.endsWith('.js')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+      res.sendFile(path.join(ROOT_DIR, filename));
+    });
+  }
+
+  // Friendly project case-study route (/projects/sathi -> project.html)
+  app.get('/projects/:id', (req, res) => {
+    res.sendFile(path.join(ROOT_DIR, 'project.html'));
+  });
+
+  // API 404 fallback
+  app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // General 404 fallback
+  app.use((req, res) => {
+    res.status(404).sendFile(path.join(ROOT_DIR, 'index.html'));
+  });
+
+  // Centralized safe error handler
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status || 500;
+    const isCors = err.message && err.message.includes('CORS');
+    if (isCors) {
+      return res.status(403).json({ error: 'Cross-origin request blocked.' });
+    }
+    if (status >= 500) {
+      console.error('[Server Error]', err);
+    }
+    const safeMessage =
+      status >= 500
+        ? 'An internal server error occurred. Please try again later.'
+        : err.message || 'Request failed.';
+    return res.status(status).json({ error: safeMessage });
+  });
+
+  return app;
+}
+
+module.exports = { createApp };

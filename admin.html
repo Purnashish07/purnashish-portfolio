@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#07090f" />
+  <title>Private Admin Dashboard — Purnashish Atroliya</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307090f'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='28' fill='%23f3f6ff'%3EPA%3Ctspan fill='%236d8cff'%3E.%3C/tspan%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <div class="admin-bg" aria-hidden="true"></div>
+
+  <!-- LOGIN VIEW -->
+  <section id="loginView" class="login-wrap" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <a href="/" class="brand">PA<span>.</span></a>
+        <span class="mono-pill">PRIVATE ADMIN PORTAL</span>
+      </div>
+      <h1>Sign in to Query &amp; Q&amp;A Control</h1>
+      <p class="login-sub">Authorized access only. Sessions are secured with HTTP-only cookies and CSRF verification.</p>
+
+      <form id="loginForm" class="stack-form" novalidate>
+        <div class="field">
+          <label for="loginEmail">Admin Email</label>
+          <input type="email" id="loginEmail" name="email" required autocomplete="username" placeholder="admin@example.com" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" name="password" required autocomplete="current-password" placeholder="Enter your password" />
+        </div>
+        <div id="loginError" class="alert alert-error" hidden role="alert"></div>
+        <button type="submit" id="loginBtn" class="btn btn-primary full-width">Sign In Securely</button>
+      </form>
+
+      <div class="login-footer">
+        <a href="/">← Back to Public Portfolio</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="dashboardView" class="admin-shell" hidden>
+    <header class="admin-topbar">
+      <div class="topbar-left">
+        <a href="/" class="brand">PA<span>.</span></a>
+        <span class="mono-pill">ADMIN DASHBOARD</span>
+        <span id="sysEnvBadge" class="sys-badge"></span>
+        <span id="sysEmailBadge" class="sys-badge"></span>
+      </div>
+      <div class="topbar-right">
+        <span id="adminIdentity" class="admin-email"></span>
+        <a href="/" class="btn btn-ghost btn-sm">Public Site ↗</a>
+        <button type="button" id="logoutBtn" class="btn btn-ghost btn-sm">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <!-- STATS -->
+      <section aria-label="Query Statistics" class="stats-grid">
+        <div class="stat-card"><span class="stat-label">TOTAL QUERIES</span><strong id="statTotal">0</strong></div>
+        <div class="stat-card"><span class="stat-label">NEW</span><strong id="statNew" class="accent-cyan">0</strong></div>
+        <div class="stat-card"><span class="stat-label">UNREAD</span><strong id="statUnread" class="accent-blue">0</strong></div>
+        <div class="stat-card"><span class="stat-label">REPLIED</span><strong id="statReplied" class="accent-emerald">0</strong></div>
+        <div class="stat-card"><span class="stat-label">RESOLVED</span><strong id="statResolved">0</strong></div>
+        <div class="stat-card"><span class="stat-label">ARCHIVED</span><strong id="statArchived">0</strong></div>
+        <div class="stat-card"><span class="stat-label">PUBLIC Q&amp;A</span><strong id="statPublished" class="accent-violet">0</strong></div>
+      </section>
+
+      <!-- WORKSPACE SPLIT -->
+      <section class="workspace-grid">
+        <!-- LEFT: INBOX -->
+        <div class="inbox-pane">
+          <div class="pane-header">
+            <div>
+              <h2>Private Query Inbox</h2>
+              <p class="pane-sub">Every visitor query defaults to private.</p>
+            </div>
+            <button type="button" id="refreshBtn" class="btn btn-ghost btn-sm">Refresh</button>
+          </div>
+
+          <div class="inbox-filters">
+            <input type="search" id="inboxSearch" placeholder="Search ID, name, email, subject..." aria-label="Search queries" />
+            <div class="filter-controls">
+              <select id="filterCategory" aria-label="Filter by category">
+                <option value="all">All Categories</option>
+                <option value="AI & Machine Learning">AI &amp; Machine Learning</option>
+                <option value="Web Development">Web Development</option>
+                <option value="Software Development">Software Development</option>
+                <option value="Cybersecurity">Cybersecurity</option>
+                <option value="Project Collaboration">Project Collaboration</option>
+                <option value="Internship & Career">Internship &amp; Career</option>
+                <option value="Technical Help">Technical Help</option>
+                <option value="General Questions">General Questions</option>
+                <option value="Other">Other</option>
+              </select>
+              <select id="filterStatus" aria-label="Filter by status">
+                <option value="all">All Statuses</option>
+                <option value="New">New</option>
+                <option value="Read">Read</option>
+                <option value="Replied">Replied</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+              <select id="filterArchived" aria-label="Filter active or archived">
+                <option value="active">Active Inbox</option>
+                <option value="archived">Archived</option>
+                <option value="all">All Queries</option>
+              </select>
+              <select id="filterSort" aria-label="Sort order">
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="inboxList" class="inbox-list" role="list"></div>
+
+          <div class="pagination-bar" id="paginationBar">
+            <button type="button" id="prevPageBtn" class="btn btn-ghost btn-sm">← Prev</button>
+            <span id="pageInfo" class="mono-text">Page 1 of 1</span>
+            <button type="button" id="nextPageBtn" class="btn btn-ghost btn-sm">Next →</button>
+          </div>
+        </div>
+
+        <!-- RIGHT: DETAIL + REPLY + PUBLISH -->
+        <div class="detail-pane" id="detailPane">
+          <div id="detailEmpty" class="detail-empty">
+            <span class="mono-pill">INBOX READER</span>
+            <h3>Select a query to inspect</h3>
+            <p>View the complete untruncated visitor message, manage status, reply directly via email, and optionally publish an anonymized Q&amp;A entry.</p>
+          </div>
+
+          <div id="detailContent" hidden>
+            <div class="detail-header">
+              <div>
+                <div class="detail-id-row">
+                  <code id="detQueryId" class="query-id-badge"></code>
+                  <span id="detCategory" class="cat-badge"></span>
+                  <span id="detPubBadge" class="pub-badge"></span>
+                </div>
+                <h2 id="detSubject"></h2>
+                <div class="sender-meta">
+                  <span>From: <strong id="detFullName"></strong> &lt;<a id="detEmailLink" href="#"></a>&gt;</span>
+                  <span id="detCreatedAt" class="mono-text"></span>
+                </div>
+              </div>
+
+              <div class="detail-actions-bar">
+                <label for="detStatusSelect" class="sr-only">Query Status</label>
+                <select id="detStatusSelect" class="status-select">
+                  <option value="New">New</option>
+                  <option value="Read">Read</option>
+                  <option value="Replied">Replied</option>
+                  <option value="Resolved">Resolved</option>
+                </select>
+                <button type="button" id="toggleReadBtn" class="btn btn-ghost btn-sm">Mark Unread</button>
+                <button type="button" id="toggleArchiveBtn" class="btn btn-ghost btn-sm">Archive</button>
+              </div>
+            </div>
+
+            <!-- FULL ORIGINAL MESSAGE -->
+            <div class="section-block">
+              <div class="block-label">ORIGINAL VISITOR MESSAGE (COMPLETE · PRIVATE)</div>
+              <div id="detMessage" class="original-message-box"></div>
+            </div>
+
+            <!-- CONVERSATION HISTORY -->
+            <div class="section-block">
+              <div class="block-label">CONVERSATION HISTORY</div>
+              <div id="detThread" class="thread-list"></div>
+            </div>
+
+            <!-- EMAIL REPLY EDITOR -->
+            <div class="section-block">
+              <div class="block-label">SEND DIRECT EMAIL REPLY</div>
+              <form id="replyForm" class="reply-form" novalidate>
+                <textarea id="replyMessage" rows="5" required maxlength="8000" placeholder="Write your response to the visitor's email address..."></textarea>
+                <div class="reply-actions">
+                  <button type="submit" id="sendReplyBtn" class="btn btn-primary">Send Email Reply ↗</button>
+                  <span id="replyHint" class="mono-text"></span>
+                </div>
+                <div id="replyBanner" class="alert" hidden role="status"></div>
+              </form>
+            </div>
+
+            <!-- PRIVATE-TO-PUBLIC Q&A PUBLISHING WORKFLOW -->
+            <div class="section-block publish-block">
+              <div class="publish-header">
+                <div>
+                  <div class="block-label">PUBLIC Q&amp;A PUBLISHING WORKFLOW (ASK. LEARN. BUILD.)</div>
+                  <p class="publish-note">Never exposes sender email or private contact details. Only your rewritten public version is shown on the portfolio.</p>
+                </div>
+                <div class="publish-controls-top">
+                  <button type="button" id="prefillPublishBtn" class="btn btn-ghost btn-sm">Draft from Thread</button>
+                  <button type="button" id="previewPublishBtn" class="btn btn-ghost btn-sm">Preview Public Version</button>
+                </div>
+              </div>
+
+              <form id="publishForm" class="publish-form" novalidate>
+                <div class="field">
+                  <label for="pubQuestion">Public Question (Rewritten / Anonymized)</label>
+                  <input type="text" id="pubQuestion" required minlength="8" maxlength="500" placeholder="e.g., How do you design shared memory for multi-agent AI systems?" />
+                </div>
+                <div class="field-row-2">
+                  <div class="field">
+                    <label for="pubCategory">Public Category</label>
+                    <select id="pubCategory" required>
+                      <option value="AI & Machine Learning">AI &amp; Machine Learning</option>
+                      <option value="Web Development">Web Development</option>
+                      <option value="Software Development">Software Development</option>
+                      <option value="Cybersecurity">Cybersecurity</option>
+                      <option value="Project Collaboration">Project Collaboration</option>
+                      <option value="Internship & Career">Internship &amp; Career</option>
+                      <option value="Technical Help">Technical Help</option>
+                      <option value="General Questions">General Questions</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pubTags">Tags (comma-separated)</label>
+                    <input type="text" id="pubTags" placeholder="e.g., agentic-ai, graph-memory, python" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="pubAnswer">Public Answer (Written by Purnashish Atroliya)</label>
+                  <textarea id="pubAnswer" rows="5" required minlength="10" maxlength="10000" placeholder="Write the clean, helpful public answer..."></textarea>
+                </div>
+
+                <div id="pubPreviewBox" class="pub-preview" hidden></div>
+
+                <div class="publish-actions">
+                  <button type="submit" id="publishSubmitBtn" class="btn btn-primary">Publish as Public Q&amp;A</button>
+                  <button type="button" id="unpublishBtn" class="btn btn-danger" hidden>Unpublish from Public</button>
+                </div>
+                <div id="publishBanner" class="alert" hidden role="status"></div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>
