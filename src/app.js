@@ -2,13 +2,7 @@ const path = require('node:path');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
-const cookieParser = require('cookie-parser');
-const { config, normalizeOrigin } = require('./config/env');
-const { initDb } = require('./db');
-const { ensureBootstrapAdminIfRequested } = require('./services/auth');
-const publicRoutes = require('./routes/public');
-const adminAuthRoutes = require('./routes/adminAuth');
-const adminQueryRoutes = require('./routes/adminQueries');
+const { config } = require('./config/env');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -20,17 +14,12 @@ const PUBLIC_STATIC_FILES = new Map([
   ['/project.html', { file: 'project.html', root: PUBLIC_DIR }],
   ['/projects.js', { file: 'projects.js', root: PUBLIC_DIR }],
   ['/script.js', { file: 'script.js', root: PUBLIC_DIR }],
-  ['/styles.css', { file: 'styles.css', root: PUBLIC_DIR }],
-  ['/admin', { file: 'admin.html', root: PUBLIC_DIR }],
-  ['/admin.html', { file: 'admin.html', root: PUBLIC_DIR }],
-  ['/admin.js', { file: 'admin.js', root: PUBLIC_DIR }],
-  ['/admin.css', { file: 'admin.css', root: PUBLIC_DIR }]
+  ['/styles.css', { file: 'styles.css', root: PUBLIC_DIR }]
 ]);
 
 function createApp() {
   const app = express();
 
-  app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
   app.use(
@@ -52,54 +41,16 @@ function createApp() {
     })
   );
 
-  app.use((req, res, next) => {
-    const rawOrigin = req.get('Origin');
-    if (!rawOrigin) {
-      return cors({ origin: false, credentials: true })(req, res, next);
-    }
-
-    const origin = normalizeOrigin(rawOrigin, { requireHttps: config.isProduction });
-    const requestOrigin = normalizeOrigin(`${req.protocol}://${req.get('host')}`, {
-      requireHttps: config.isProduction
-    });
-    const isAllowed =
-      origin &&
-      (config.allowedOrigins.includes(origin) ||
-        origin === config.siteUrl ||
-        origin === requestOrigin);
-
-    if (!isAllowed) {
-      return next(new Error('Origin not allowed by CORS policy.'));
-    }
-
-    res.vary('Origin');
-    return cors({ origin, credentials: true })(req, res, next);
-  });
-
-  app.use(express.json({ limit: '64kb' }));
-  app.use(express.urlencoded({ extended: false, limit: '64kb' }));
-  app.use(cookieParser());
-
-  // Keep static portfolio pages available when the database is unavailable.
   app.use(
-    '/api',
-    async (req, res, next) => {
-      try {
-        if (
-          config.isProduction &&
-          (!config.hasExplicitSessionSecret || config.sessionSecret.length < 32)
-        ) {
-          const err = new Error('SESSION_SECRET must be configured with at least 32 characters in production.');
-          err.status = 503;
-          throw err;
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        if (config.allowedOrigins.includes(origin) || origin === config.siteUrl) {
+          return callback(null, true);
         }
-        await initDb();
-        await ensureBootstrapAdminIfRequested();
-        next();
-      } catch (err) {
-        next(err);
+        return callback(new Error('Origin not allowed by CORS policy.'));
       }
-    }
+    })
   );
 
   // Static media assets only
@@ -111,19 +62,15 @@ function createApp() {
     })
   );
 
-  // API Routes
-  app.use('/api', publicRoutes);
-  app.use('/api/admin', adminAuthRoutes);
-  app.use('/api/admin', adminQueryRoutes);
+  app.get('/api/health', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  });
 
   // Explicit frontend routes
   for (const [routePath, { file, root }] of PUBLIC_STATIC_FILES.entries()) {
     app.get(routePath, (req, res) => {
-      if (routePath.startsWith('/admin')) {
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-      } else {
-        res.setHeader('Cache-Control', 'no-cache');
-      }
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(file, { root });
     });
   }
@@ -152,16 +99,7 @@ function createApp() {
       return res.status(403).json({ error: 'Cross-origin request blocked.' });
     }
     if (status >= 500) {
-      const code =
-        typeof err.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(err.code)
-          ? err.code
-          : 'INTERNAL_ERROR';
-      console.error('[Server Error]', {
-        method: req.method,
-        path: req.path,
-        status,
-        code
-      });
+      console.error('[Server Error]', err);
     }
     const safeMessage =
       status >= 500

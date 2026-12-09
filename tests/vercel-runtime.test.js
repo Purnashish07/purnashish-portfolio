@@ -30,12 +30,7 @@ const runtimeCheck = `
 function runRuntimeCheck(env) {
   const result = spawnSync(process.execPath, ['-e', runtimeCheck], {
     cwd: projectDir,
-    env: {
-      ...process.env,
-      ALLOWED_ORIGINS: '',
-      SITE_URL: '',
-      ...env
-    },
+    env: { ...process.env, ...env },
     encoding: 'utf8'
   });
   assert.equal(result.status, 0, result.stderr);
@@ -55,35 +50,24 @@ test('PostgreSQL TLS verifies connections with a configured root CA', () => {
   assert.equal(getPostgresSslOptions(false, ''), undefined);
 });
 
-test('Production static pages remain available when PostgreSQL is not configured', () => {
+test('Production pages and health endpoint work without database or session configuration', () => {
   const result = runRuntimeCheck({
     NODE_ENV: 'production',
     DATABASE_URL: '',
-    SESSION_SECRET: 'test-secret-with-more-than-thirty-two-characters'
-  });
-
-  assert.equal(result.pageStatus, 200);
-  assert.equal(result.apiStatus, 503);
-});
-
-test('Production API is unavailable without an explicit session secret', () => {
-  const result = runRuntimeCheck({
-    NODE_ENV: 'production',
-    DATABASE_URL: 'postgresql://test:test@127.0.0.1:1/test',
     SESSION_SECRET: ''
   });
 
   assert.equal(result.pageStatus, 200);
-  assert.equal(result.apiStatus, 503);
+  assert.equal(result.apiStatus, 200);
 });
 
-test('Production database connection failures do not take down static pages', () => {
+test('Production health endpoint stays available with unusable legacy database configuration', () => {
   const result = runRuntimeCheck({
     NODE_ENV: 'production',
-    DATABASE_URL: 'postgresql://test:test@127.0.0.1:1/test',
-    SESSION_SECRET: 'test-secret-with-more-than-thirty-two-characters'
+    DATABASE_URL: 'not-a-database-url',
+    SESSION_SECRET: ''
   });
 
   assert.equal(result.pageStatus, 200);
-  assert.equal(result.apiStatus, 503);
+  assert.equal(result.apiStatus, 200);
 });

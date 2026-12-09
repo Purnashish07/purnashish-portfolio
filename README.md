@@ -1,134 +1,45 @@
-# Purnashish Atroliya — AI Engineer Portfolio & Q&A Platform
+# Purnashish Atroliya — Personal Portfolio
 
-A full-stack personal portfolio, private visitor query management system, real email reply dashboard, and selective public Q&A platform (**ASK. LEARN. BUILD.**) built on Node.js, Express, and PostgreSQL (with automatic local SQLite development support).
+A responsive personal portfolio built with semantic HTML, CSS, vanilla JavaScript, and an Express 5 server. It showcases Purnashish's background, skills, projects, experience, achievements, and contact links.
 
-## Architecture Overview
+## Features
 
-- **Frontend**: Semantic HTML5, responsive dark charcoal/electric-blue/violet CSS (`public/styles.css`, `public/admin.css`), vanilla JavaScript (`public/script.js`, `public/projects.js`, `public/admin.js`), and the integrated 3D semi-realistic developer avatar (`public/assets/avatar-3d.webp` & `public/assets/avatar-3d.jpg`).
-- **Backend (`src/`, `server.js`)**: Express 5 REST API with Helmet CSP/security headers, strict CORS allowlisting, rate limiting, `scrypt` password hashing, HTTP-only session cookies, and CSRF token protection.
-- **Database (`db/migrations/001_init.sql`, `src/db/index.js`)**:
-  - **Production on Vercel**: PostgreSQL (`DATABASE_URL`; the existing Supabase project is supported), plus optional Supabase RLS policies (`db/supabase-rls.sql`).
-  - **Local Development**: Built-in `node:sqlite` (`./data/portfolio.sqlite`) when `DATABASE_URL` is left empty.
-- **Email Delivery (`src/services/email.js`)**: Outgoing visitor replies and admin query notifications via **Resend API** (`RESEND_API_KEY`) or **SMTP** (`SMTP_HOST` / `nodemailer`). Query persistence is independent of notification delivery; delivery status is returned to the API caller and admin replies are recorded in the database.
+- Home, About, Skills, Projects, Experience, Certificates, and Contact sections.
+- Responsive navigation, project filters, and individual project case-study pages.
+- Contact links for email, LinkedIn, and GitHub.
+- Express security headers and an explicit allowlist for public files.
+- A database-independent `/api/health` endpoint.
 
----
+## Local Development
 
-## Local Development Setup
+Requires Node.js `24.x`.
 
-### Prerequisites
-- Node.js `24.x` (tested on `v24.17.0`)
-
-### 1. Install dependencies
 ```bash
 npm install
-```
-
-### 2. Configure environment variables
-Copy `.env.example` to `.env`:
-```bash
-cp .env.example .env
-```
-Update `.env` with a strong random `SESSION_SECRET`:
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-```
-
-### 3. Create an admin account only when none exists
-Only for a database with no admin account, run the interactive setup CLI:
-```bash
-npm run setup-admin
-```
-This command updates the password if the account already exists; do not rerun it for an existing admin account.
-
-### 4. Start the server
-```bash
 npm start
 ```
-Open:
-- Public Portfolio: `http://localhost:3000/`
-- Private Admin Dashboard: `http://localhost:3000/admin`
 
-### 5. Run automated tests
+Open `http://localhost:3000/`. Run the test suite with:
+
 ```bash
 npm test
 ```
 
----
+## Deployment
 
-## Database Schema & Migrations
+The application can be deployed on Vercel using the existing project configuration and Node.js 24 runtime. The portfolio pages and health endpoint do not require a database, admin credentials, session secrets, or an email provider. Configure `SITE_URL` and `ALLOWED_ORIGINS` only when cross-origin browser access to `/api/health` is needed.
 
-The schema in `db/migrations/001_init.sql` creates 5 normalized tables:
-1. `admin_users` — Authorized admin identity (`email`, salted `scrypt` `password_hash`).
-2. `admin_sessions` — Hashed session tokens, CSRF tokens, IP/User-Agent metadata, and expiration timestamps.
-3. `queries` — Private visitor submissions (`query_id`, `full_name`, `email`, `category`, `subject`, `message`, `status`, `is_read`, `is_archived`, timestamps).
-4. `replies` — Chronological reply log (`reply_id`, `query_id`, `sender_type`, `message`, `delivery_status`, `delivery_provider`, `delivery_error`, `provider_message_id`, `sent_at`).
-5. `public_qna` — Selectively approved public Q&A (`qna_id`, optional `original_query_id`, `public_question`, `public_answer`, `category`, `tags`, `is_published`, `approved_by`, `published_at`).
+Static browser assets are served from `public/`; server-side source files and environment files are not included in the public static-file allowlist.
 
-Run schema migration manually against PostgreSQL:
-```bash
-npm run migrate
-```
-If using **Supabase**, also execute `db/supabase-rls.sql` in the Supabase SQL Editor to lock down direct PostgREST `anon`/`authenticated` table access.
+## Legacy Database Artifacts
 
----
+The prior query/admin database schema, PostgreSQL/SQLite database module, and migration script are retained as legacy artifacts. The portfolio server no longer opens database connections or exposes query, reply, or admin APIs. Existing database tables and records are not modified by the application changes.
 
-## Email Service Setup (Resend or SMTP)
+`npm run migrate` remains a manual legacy maintenance command. It is not run automatically by the server or deployment. Database connection variables are only needed when deliberately using that command; they are not required for normal portfolio operation. The existing environment files and their variables are intentionally left unchanged.
 
-Outgoing replies from `/admin` and new-query notifications are sent through real email providers. **No fake delivery is simulated.**
+## Security
 
-### Option A: Resend (Recommended for Production)
-1. Create an account at [resend.com](https://resend.com) and verify your domain (or use Resend's sandbox sender during initial testing).
-2. Add to `.env` / hosting environment variables:
-   ```env
-   RESEND_API_KEY=re_xxxxxxxxxxxxx
-   EMAIL_FROM=Purnashish Atroliya <hello@yourdomain.com>
-   NOTIFY_ADMIN_EMAIL=purnashatroliya0116@gmail.com
-   ```
-
-### Option B: SMTP (e.g., Brevo, Postmark, Mailgun, or Gmail App Password)
-```env
-SMTP_HOST=smtp.example.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=your-smtp-user
-SMTP_PASS=your-smtp-password
-EMAIL_FROM=Purnashish Atroliya <purnashatroliya0116@gmail.com>
-```
-
-> **Note on Inbound Replies**: Outgoing email replies from `/admin` to the visitor's email are delivered with `Reply-To` set to your `ADMIN_EMAIL`, so when a visitor replies back in their email client, it arrives directly in your personal inbox (`purnashatroliya0116@gmail.com`). Automatic inbound webhook parsing back into the dashboard is not enabled by default without a verified inbound domain MX setup.
-
----
-
-## Vercel Production Deployment
-
-> **Important**: Never deploy to serverless or ephemeral cloud hosts using local SQLite (`./data/portfolio.sqlite`). Always set a persistent PostgreSQL `DATABASE_URL` in production.
-
-1. Use the existing Vercel project and connect it to this GitHub repository; do not create a duplicate project.
-2. Select Node.js 24 (also pinned by `package.json`) and configure variables under **Project Settings → Environment Variables**:
-   - Required: `DATABASE_URL` (PostgreSQL connection string; for Supabase/Vercel use its shared transaction-pooler URL from **Connect → Transaction pooler**, typically port `6543`) and `SESSION_SECRET` (random, at least 32 characters; 64+ recommended). Set `NODE_ENV=production` for Production and Preview.
-   - Recommended: `ADMIN_EMAIL` (authorized admin identity), `SITE_URL` (this Vercel project's HTTPS origin), and `ALLOWED_ORIGINS` (comma-separated exact HTTPS origins only when cross-origin browser access is required). Same-origin requests are accepted automatically; do not use wildcard origins with credentials.
-   - Optional: `DATABASE_SSL` (production connections always use TLS), `DATABASE_SSL_CA` (PEM root CA for strict certificate verification when required), `SESSION_TTL_HOURS`, and `ADMIN_BOOTSTRAP_PASSWORD` (one-time initial account creation; remove after bootstrap). For Supabase, download the root certificate from **Database Settings → SSL Configuration** and store its PEM contents in `DATABASE_SSL_CA` when Node does not trust the database certificate by default.
-   - Optional email: `RESEND_API_KEY`, `EMAIL_FROM` using a sender identity verified with the provider, and `NOTIFY_ADMIN_EMAIL` (or an explicitly configured `ADMIN_EMAIL` recipient); alternatively configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, and a recipient. Email delivery is not required for public pages or query persistence.
-3. For a new database only, run the reviewed migration once before deployment; migrations are not run by serverless requests. Run `npm run setup-admin` only when no admin account exists. It updates an existing account's password, so do not rerun it for an existing admin.
-4. Deploy. Vercel detects the exported Express app in `src/app.js` and runs it as a Node.js serverless function; files in `public/` are served from Vercel's CDN. There is no persistent listener or catch-all rewrite. Static portfolio pages remain available if the database is temporarily unavailable, while API endpoints return `503`.
-
-### Database Backups
-- **Managed PostgreSQL (Supabase)**: Enable automated daily snapshots and verify point-in-time recovery.
-- **Manual `pg_dump` backup**:
-  ```bash
-  pg_dump "$DATABASE_URL" --no-owner --no-acl -Fc -f backup-$(date +%Y%m%d).dump
-  ```
-
----
-
-## Security & Privacy Highlights
-
-- **Explicit Static Allowlist**: `src/app.js` serves explicit HTML routes, while `public/` contains only browser-safe assets; `server.js`, `.env`, `src/`, `db/`, and SQLite files are not exposed as static files.
-- **Private-by-Default Queries**: Every submitted query is private (`public_qna` is a separate curated table). Public Q&A responses never expose `full_name`, `email`, or `original_query_id`.
-- **Auth & CSRF**: `scrypt` salted password hashes, constant-time token verification (`crypto.timingSafeEqual`), HMAC-SHA256 hashed DB session tokens in `HttpOnly; SameSite=Lax; Secure` cookies, and per-session CSRF tokens on all admin mutations.
-- **Abuse Controls**: IP rate limiting on `/api/queries` and `/api/admin/login`, honeypot spam field, and strict server-side length/format validation.
-
-## Verification Notes
-- AutoGuard AI uses synthetic telemetry and rules-based demo scoring as documented by its repository.
-- MediLens is an informational report-analysis prototype, not a medical diagnosis tool.
-- SkillProofAI uses a deterministic taxonomy-based engine per its README, not generative AI.
+- Helmet security headers and a Content Security Policy are enabled.
+- CORS origins are checked against `ALLOWED_ORIGINS` and `SITE_URL`.
+- Public file serving is restricted to the portfolio pages, assets, and frontend scripts.
+- No admin panel, authentication, query submission, public Q&A, or email workflow is exposed.
