@@ -7,6 +7,12 @@ let sqliteDb = null;
 let initialized = false;
 let initPromise = null;
 
+function safeErrorCode(err) {
+  return typeof err?.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(err.code)
+    ? err.code
+    : 'DATABASE_ERROR';
+}
+
 /**
  * Converts PostgreSQL-style $1, $2 placeholders to SQLite positional ? placeholders,
  * expanding parameter occurrences in exact order so repeated $N references work.
@@ -146,7 +152,7 @@ async function initDb() {
         allowExitOnIdle: true
       });
       pgPool.on('error', (err) => {
-        console.error('[Database Pool Error]', { message: err.message, code: err.code });
+        console.error('[Database Pool Error]', { code: safeErrorCode(err) });
       });
       await pgPool.query('SELECT 1');
     } else {
@@ -168,10 +174,7 @@ async function initDb() {
       try {
         await failedPool.end();
       } catch (closeError) {
-        console.error('[Database Pool Close Error]', {
-          message: closeError.message,
-          code: closeError.code
-        });
+        console.error('[Database Pool Close Error]', { code: safeErrorCode(closeError) });
       }
     }
     if (sqliteDb) {
@@ -204,8 +207,7 @@ async function migrateDb() {
       await client.query('ROLLBACK');
     } catch (rollbackError) {
       console.error('[Database Migration Rollback Error]', {
-        message: rollbackError.message,
-        code: rollbackError.code
+        code: safeErrorCode(rollbackError)
       });
     }
     throw err;

@@ -3,7 +3,7 @@ const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
-const { config } = require('./config/env');
+const { config, normalizeOrigin } = require('./config/env');
 const { initDb } = require('./db');
 const { ensureBootstrapAdminIfRequested } = require('./services/auth');
 const publicRoutes = require('./routes/public');
@@ -52,18 +52,29 @@ function createApp() {
     })
   );
 
-  app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin) return callback(null, true);
-        if (config.allowedOrigins.includes(origin) || origin === config.siteUrl) {
-          return callback(null, true);
-        }
-        return callback(new Error('Origin not allowed by CORS policy.'));
-      },
-      credentials: true
-    })
-  );
+  app.use((req, res, next) => {
+    const rawOrigin = req.get('Origin');
+    if (!rawOrigin) {
+      return cors({ origin: false, credentials: true })(req, res, next);
+    }
+
+    const origin = normalizeOrigin(rawOrigin, { requireHttps: config.isProduction });
+    const requestOrigin = normalizeOrigin(`${req.protocol}://${req.get('host')}`, {
+      requireHttps: config.isProduction
+    });
+    const isAllowed =
+      origin &&
+      (config.allowedOrigins.includes(origin) ||
+        origin === config.siteUrl ||
+        origin === requestOrigin);
+
+    if (!isAllowed) {
+      return next(new Error('Origin not allowed by CORS policy.'));
+    }
+
+    res.vary('Origin');
+    return cors({ origin, credentials: true })(req, res, next);
+  });
 
   app.use(express.json({ limit: '64kb' }));
   app.use(express.urlencoded({ extended: false, limit: '64kb' }));
@@ -141,7 +152,16 @@ function createApp() {
       return res.status(403).json({ error: 'Cross-origin request blocked.' });
     }
     if (status >= 500) {
-      console.error('[Server Error]', err);
+      const code =
+        typeof err.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(err.code)
+          ? err.code
+          : 'INTERNAL_ERROR';
+      console.error('[Server Error]', {
+        method: req.method,
+        path: req.path,
+        status,
+        code
+      });
     }
     const safeMessage =
       status >= 500

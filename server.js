@@ -22,8 +22,10 @@ async function start() {
     console.log(`Database mode: ${getDbMode()}`);
     console.log(`Admin account status: ${adminBootstrap.status}`);
     console.log(
-      `Email delivery: ${
-        emailStatus.configured ? `configured (${emailStatus.provider})` : 'not configured (replies saved to DB only)'
+      `Query notifications: ${
+        emailStatus.queryNotificationsConfigured
+          ? `configured (${emailStatus.provider})`
+          : 'not configured; saved queries are unaffected'
       }`
     );
   });
@@ -31,8 +33,12 @@ async function start() {
 
 if (require.main === module) {
   start().catch((err) => {
-    console.error('Failed to start server:', err);
-    process.exit(1);
+    const code =
+      typeof err?.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(err.code)
+        ? err.code
+        : 'STARTUP_FAILED';
+    console.error('[Server Startup Failed]', { code });
+    process.exitCode = 1;
   });
 }
 

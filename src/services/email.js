@@ -10,25 +10,70 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function getEmailConfigurationStatus() {
-  if (config.resendApiKey) {
-    return { configured: true, provider: 'resend' };
-  }
-  if (config.smtp.host && config.smtp.user && config.smtp.pass) {
-    return { configured: true, provider: 'smtp' };
-  }
-  return { configured: false, provider: null };
+function sanitizeHeader(value) {
+  return String(value || '')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-async function sendViaResend({ to, subject, text, html, replyTo }) {
+function getEmailConfigurationStatus() {
+  const commonMissing = [];
+  if (!config.emailFrom) commonMissing.push('EMAIL_FROM');
+
+  if (config.resendApiKey) {
+    const status = {
+      configured: commonMissing.length === 0,
+      provider: 'resend',
+      missing: commonMissing
+    };
+    status.queryNotificationsConfigured =
+      status.configured && Boolean(config.notifyAdminEmail);
+    return status;
+  }
+
+  const smtpValues = {
+    SMTP_HOST: config.smtp.host,
+    SMTP_USER: config.smtp.user,
+    SMTP_PASS: config.smtp.pass
+  };
+  const smtpConfigured = Object.values(smtpValues).some(Boolean);
+  if (smtpConfigured) {
+    const missing = [
+      ...commonMissing,
+      ...Object.entries(smtpValues)
+        .filter(([, value]) => !value)
+        .map(([name]) => name)
+    ];
+    const status = {
+      configured: missing.length === 0,
+      provider: 'smtp',
+      missing
+    };
+    status.queryNotificationsConfigured =
+      status.configured && Boolean(config.notifyAdminEmail);
+    return status;
+  }
+
+  const status = {
+    configured: false,
+    provider: null,
+    missing: [...commonMissing, 'RESEND_API_KEY or SMTP_HOST, SMTP_USER, and SMTP_PASS']
+  };
+  status.queryNotificationsConfigured = false;
+  return status;
+}
+
+async function sendViaResend({ from, to, subject, text, html, replyTo }) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
+    signal: AbortSignal.timeout(8000),
     headers: {
       Authorization: `Bearer ${config.resendApiKey}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
-      from: config.emailFrom,
+      from,
       to: [to],
       subject,
       text,
@@ -37,19 +82,24 @@ async function sendViaResend({ to, subject, text, html, replyTo }) {
     })
   });
 
-  const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const errMsg = payload?.message || payload?.error || `Resend HTTP ${response.status}`;
-    throw new Error(errMsg);
+    const err = new Error('Resend request failed.');
+    err.code = `RESEND_HTTP_${response.status}`;
+    throw err;
   }
+
+  const payload = await response.json().catch(() => ({}));
   return { provider: 'resend', messageId: payload?.id || null };
 }
 
-async function sendViaSmtp({ to, subject, text, html, replyTo }) {
+async function sendViaSmtp({ from, to, subject, text, html, replyTo }) {
   const transporter = nodemailer.createTransport({
     host: config.smtp.host,
     port: config.smtp.port,
     secure: config.smtp.secure,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     auth: {
       user: config.smtp.user,
       pass: config.smtp.pass
@@ -57,7 +107,7 @@ async function sendViaSmtp({ to, subject, text, html, replyTo }) {
   });
 
   const info = await transporter.sendMail({
-    from: config.emailFrom,
+    from,
     to,
     subject,
     text,
@@ -75,15 +125,24 @@ async function sendEmail({ to, subject, text, html, replyTo }) {
       deliveryStatus: 'not_configured',
       provider: null,
       messageId: null,
-      error: 'Email service is not configured. Set RESEND_API_KEY or SMTP_* variables in .env.'
+      error: `Email service is not configured. Missing: ${status.missing.join(', ')}.`
     };
   }
+
+  const safePayload = {
+    to: sanitizeHeader(to),
+    subject: sanitizeHeader(subject),
+    text,
+    html,
+    replyTo: sanitizeHeader(replyTo),
+    from: sanitizeHeader(config.emailFrom)
+  };
 
   try {
     const result =
       status.provider === 'resend'
-        ? await sendViaResend({ to, subject, text, html, replyTo })
-        : await sendViaSmtp({ to, subject, text, html, replyTo });
+        ? await sendViaResend(safePayload)
+        : await sendViaSmtp(safePayload);
     return {
       deliveryStatus: 'sent',
       provider: result.provider,
@@ -91,11 +150,16 @@ async function sendEmail({ to, subject, text, html, replyTo }) {
       error: null
     };
   } catch (err) {
+    const code =
+      typeof err?.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(err.code)
+        ? err.code
+        : 'EMAIL_DELIVERY_FAILED';
+    console.error('[Email Delivery Failed]', { provider: status.provider, code });
     return {
       deliveryStatus: 'failed',
       provider: status.provider,
       messageId: null,
-      error: err?.message || 'Email delivery failed.'
+      error: 'Email delivery failed. Check the configured provider and try again.'
     };
   }
 }
@@ -140,8 +204,17 @@ async function sendReplyToVisitor({ visitorName, visitorEmail, queryId, original
 
 async function sendNewQueryAdminNotification(queryRecord) {
   const status = getEmailConfigurationStatus();
-  if (!status.configured || !config.notifyAdminEmail) {
-    return { deliveryStatus: 'not_configured' };
+  if (!status.queryNotificationsConfigured) {
+    const missing = [...status.missing];
+    if (!config.notifyAdminEmail) {
+      missing.push('NOTIFY_ADMIN_EMAIL or explicitly configured ADMIN_EMAIL');
+    }
+    return {
+      deliveryStatus: 'not_configured',
+      provider: status.provider,
+      messageId: null,
+      error: `Email notifications are not configured. Missing: ${missing.join(', ')}.`
+    };
   }
 
   const adminUrl = `${config.siteUrl}/admin`;

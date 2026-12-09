@@ -14,7 +14,14 @@ process.env.SESSION_SECRET = 'test-session-secret-0123456789abcdef0123456789abcd
 process.env.ADMIN_EMAIL = 'purnashatroliya0116@gmail.com';
 process.env.ADMIN_BOOTSTRAP_PASSWORD = 'StrongTestPassword!2026';
 process.env.RESEND_API_KEY = '';
+process.env.EMAIL_FROM = '';
+process.env.NOTIFY_ADMIN_EMAIL = '';
 process.env.SMTP_HOST = '';
+process.env.SMTP_USER = '';
+process.env.SMTP_PASS = '';
+process.env.SMTP_SECURE = 'false';
+process.env.ALLOWED_ORIGINS = 'https://allowed.example.com/';
+process.env.SITE_URL = 'https://portfolio.example.com/';
 
 const { initDb, closeDb } = require('../src/db');
 const { ensureBootstrapAdminIfRequested } = require('../src/services/auth');
@@ -109,6 +116,41 @@ test('Public pages load and backend source files are never exposed statically', 
   assert.doesNotMatch(envExampleRes.text, /RESEND_API_KEY/);
 });
 
+test('CORS normalizes configured origins, permits same-origin preflights, and rejects others', async () => {
+  const allowedPreflight = await req('/api/queries', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://allowed.example.com',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type,idempotency-key'
+    }
+  });
+  assert.equal(allowedPreflight.status, 204);
+  assert.equal(
+    allowedPreflight.headers.get('access-control-allow-origin'),
+    'https://allowed.example.com'
+  );
+  assert.equal(allowedPreflight.headers.get('access-control-allow-credentials'), 'true');
+  assert.match(allowedPreflight.headers.get('vary') || '', /Origin/i);
+
+  const sameOriginPreflight = await req('/api/queries', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: baseUrl,
+      'Access-Control-Request-Method': 'POST'
+    }
+  });
+  assert.equal(sameOriginPreflight.status, 204);
+  assert.equal(sameOriginPreflight.headers.get('access-control-allow-origin'), baseUrl);
+
+  const blocked = await req('/api/health', {
+    headers: { Origin: 'https://untrusted.example.com' }
+  });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.json.error, 'Cross-origin request blocked.');
+  assert.equal(blocked.headers.get('access-control-allow-origin'), null);
+});
+
 test('Public query validation rejects invalid inputs and honeypot spam', async () => {
   const invalid = await req('/api/queries', {
     method: 'POST',
@@ -127,6 +169,19 @@ test('Public query validation rejects invalid inputs and honeypot spam', async (
   assert.ok(invalid.json.fields.subject);
   assert.ok(invalid.json.fields.message);
 
+  const headerInjection = await req('/api/queries', {
+    method: 'POST',
+    body: JSON.stringify({
+      fullName: 'Test User',
+      email: 'test@example.com',
+      category: 'General Questions',
+      subject: 'Help\r\nBcc:attacker@example.com',
+      message: 'This message has enough characters to pass the normal length validation.'
+    })
+  });
+  assert.equal(headerInjection.status, 400);
+  assert.ok(headerInjection.json.fields.subject);
+
   const spam = await req('/api/queries', {
     method: 'POST',
     body: JSON.stringify({
@@ -144,21 +199,42 @@ test('Public query validation rejects invalid inputs and honeypot spam', async (
 test('Visitor query persists privately with unique Query ID and stays hidden from public APIs', async () => {
   const longMessage =
     'Hello Purnashish! I reviewed Sathi and would like to ask how FalkorDB graph nodes are structured across sessions without leaking unrelated bug context. '.repeat(2);
+  const submission = {
+    fullName: 'Aarav Sharma',
+    email: 'aarav.private@example.com',
+    category: 'AI & Machine Learning',
+    subject: 'Question on Sathi graph memory isolation',
+    message: longMessage.trim()
+  };
+  const idempotencyKey = '0123456789abcdef0123456789abcdef';
 
   const created = await req('/api/queries', {
     method: 'POST',
-    body: JSON.stringify({
-      fullName: 'Aarav Sharma',
-      email: 'aarav.private@example.com',
-      category: 'AI & Machine Learning',
-      subject: 'Question on Sathi graph memory isolation',
-      message: longMessage.trim()
-    })
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(submission)
   });
 
   assert.equal(created.status, 201);
-  assert.match(created.json.queryId, /^QRY-\d{8}-[A-F0-9]{6}$/);
+  assert.match(created.json.queryId, /^QRY-[A-F0-9]{64}$/);
+  assert.equal(created.json.notificationStatus, 'not_configured');
   submittedQueryId = created.json.queryId;
+
+  const retry = await req('/api/queries', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(submission)
+  });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.json.queryId, created.json.queryId);
+  assert.equal(retry.json.duplicate, true);
+  assert.equal(retry.json.notificationStatus, 'not_resent');
+
+  const reusedKey = await req('/api/queries', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ ...submission, message: `${submission.message} edited` })
+  });
+  assert.equal(reusedKey.status, 409);
 
   // Unauthenticated admin access must fail
   const unauthStats = await req('/api/admin/stats');

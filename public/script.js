@@ -79,6 +79,7 @@
   const queryStatusBanner = document.getElementById("queryStatusBanner");
   const msgInput = document.getElementById("qMessage");
   const charCounter = document.getElementById("qCharCounter");
+  let pendingSubmissionKey = "";
 
   const fieldMap = {
     fullName: document.getElementById("qFullName"),
@@ -126,7 +127,11 @@
     if (!data.category) {
       errors.category = "Please choose a category.";
     }
-    if (data.subject.length < 4 || data.subject.length > 160) {
+    if (
+      data.subject.length < 4 ||
+      data.subject.length > 160 ||
+      /[\u0000-\u001f\u007f]/.test(data.subject)
+    ) {
       errors.subject = "Please enter a subject (4 to 160 characters).";
     }
     if (data.message.length < 15 || data.message.length > 5000) {
@@ -171,14 +176,28 @@
       }
 
       try {
+        if (!pendingSubmissionKey) {
+          const randomBytes = new Uint8Array(16);
+          window.crypto.getRandomValues(randomBytes);
+          pendingSubmissionKey = Array.from(randomBytes, (byte) =>
+            byte.toString(16).padStart(2, "0")
+          ).join("");
+        }
+
         const res = await fetch("/api/queries", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": pendingSubmissionKey
+          },
           body: JSON.stringify(payload)
         });
         const body = await res.json().catch(() => ({}));
 
         if (!res.ok) {
+          if (res.status === 400 || res.status === 409) {
+            pendingSubmissionKey = "";
+          }
           if (body.fields) {
             setFieldErrors(body.fields);
           }
@@ -189,6 +208,7 @@
           return;
         }
 
+        pendingSubmissionKey = "";
         queryForm.reset();
         if (charCounter) charCounter.textContent = "0 / 5000";
         showBanner(

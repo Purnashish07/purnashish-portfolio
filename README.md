@@ -7,9 +7,9 @@ A full-stack personal portfolio, private visitor query management system, real e
 - **Frontend**: Semantic HTML5, responsive dark charcoal/electric-blue/violet CSS (`public/styles.css`, `public/admin.css`), vanilla JavaScript (`public/script.js`, `public/projects.js`, `public/admin.js`), and the integrated 3D semi-realistic developer avatar (`public/assets/avatar-3d.webp` & `public/assets/avatar-3d.jpg`).
 - **Backend (`src/`, `server.js`)**: Express 5 REST API with Helmet CSP/security headers, strict CORS allowlisting, rate limiting, `scrypt` password hashing, HTTP-only session cookies, and CSRF token protection.
 - **Database (`db/migrations/001_init.sql`, `src/db/index.js`)**:
-  - **Production**: PostgreSQL (`DATABASE_URL`, e.g., Supabase, Neon, Render, or Railway PostgreSQL), plus optional Supabase RLS policies (`db/supabase-rls.sql`).
+  - **Production on Vercel**: PostgreSQL (`DATABASE_URL`; the existing Supabase project is supported), plus optional Supabase RLS policies (`db/supabase-rls.sql`).
   - **Local Development**: Built-in `node:sqlite` (`./data/portfolio.sqlite`) when `DATABASE_URL` is left empty.
-- **Email Delivery (`src/services/email.js`)**: Outgoing visitor replies and admin query notifications via **Resend API** (`RESEND_API_KEY`) or **SMTP** (`SMTP_HOST` / `nodemailer`). Delivery status (`sent`, `failed`, `not_configured`) is honestly recorded in the database.
+- **Email Delivery (`src/services/email.js`)**: Outgoing visitor replies and admin query notifications via **Resend API** (`RESEND_API_KEY`) or **SMTP** (`SMTP_HOST` / `nodemailer`). Query persistence is independent of notification delivery; delivery status is returned to the API caller and admin replies are recorded in the database.
 
 ---
 
@@ -33,11 +33,12 @@ Update `.env` with a strong random `SESSION_SECRET`:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-### 3. Initialize the database & create your private admin account
-Run the interactive admin setup CLI (never commits or hardcodes passwords):
+### 3. Create an admin account only when none exists
+Only for a database with no admin account, run the interactive setup CLI:
 ```bash
 npm run setup-admin
 ```
+This command updates the password if the account already exists; do not rerun it for an existing admin account.
 
 ### 4. Start the server
 ```bash
@@ -98,41 +99,21 @@ EMAIL_FROM=Purnashish Atroliya <purnashatroliya0116@gmail.com>
 
 ---
 
-## Production Deployment Guide
+## Vercel Production Deployment
 
 > **Important**: Never deploy to serverless or ephemeral cloud hosts using local SQLite (`./data/portfolio.sqlite`). Always set a persistent PostgreSQL `DATABASE_URL` in production.
 
-### Option 1: Render / Railway / Fly.io (Recommended Full-Stack Node Hosting)
-1. Provision a managed PostgreSQL database (Supabase, Neon, or Render Postgres).
-2. Connect your GitHub repository (`purnashish-portfolio` root).
-3. Set Build Command: `npm install` and Start Command: `npm start`.
-4. Configure Environment Variables:
-   - `NODE_ENV=production`
-   - `DATABASE_URL=postgresql://...`
-   - `DATABASE_SSL=true`
-   - `SESSION_SECRET=<64+ char random hex>`
-   - `ADMIN_EMAIL=purnashatroliya0116@gmail.com`
-   - `SITE_URL=https://your-domain.com`
-   - `ALLOWED_ORIGINS=https://your-domain.com`
-   - `RESEND_API_KEY=...` & `EMAIL_FROM=...`
-5. Run one-time setup from your deployment shell (or locally pointing `.env` `DATABASE_URL` to production):
-   ```bash
-   npm run migrate
-   npm run setup-admin
-   ```
-
-### Option 2: Vercel
-1. Import the project into Vercel.
+1. Use the existing Vercel project and connect it to this GitHub repository; do not create a duplicate project.
 2. Select Node.js 24 (also pinned by `package.json`) and configure variables under **Project Settings → Environment Variables**:
    - Required: `DATABASE_URL` (PostgreSQL connection string; for Supabase/Vercel use its shared transaction-pooler URL from **Connect → Transaction pooler**, typically port `6543`) and `SESSION_SECRET` (random, at least 32 characters; 64+ recommended). Set `NODE_ENV=production` for Production and Preview.
-   - Recommended: `ADMIN_EMAIL` (authorized admin identity), `SITE_URL` (final HTTPS site URL), and `ALLOWED_ORIGINS` (comma-separated trusted browser origins, including `SITE_URL` if cross-origin browser access is needed).
+   - Recommended: `ADMIN_EMAIL` (authorized admin identity), `SITE_URL` (this Vercel project's HTTPS origin), and `ALLOWED_ORIGINS` (comma-separated exact HTTPS origins only when cross-origin browser access is required). Same-origin requests are accepted automatically; do not use wildcard origins with credentials.
    - Optional: `DATABASE_SSL` (production connections always use TLS), `DATABASE_SSL_CA` (PEM root CA for strict certificate verification when required), `SESSION_TTL_HOURS`, and `ADMIN_BOOTSTRAP_PASSWORD` (one-time initial account creation; remove after bootstrap). For Supabase, download the root certificate from **Database Settings → SSL Configuration** and store its PEM contents in `DATABASE_SSL_CA` when Node does not trust the database certificate by default.
-   - Optional email: `RESEND_API_KEY` with `EMAIL_FROM`, or SMTP settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM`. Query persistence does not depend on email delivery.
-3. Before the first deployment, run `npm run migrate` against the configured PostgreSQL database. Migrations are not run by serverless requests. Run `npm run setup-admin` if you are not using the one-time bootstrap password.
+   - Optional email: `RESEND_API_KEY`, `EMAIL_FROM` using a sender identity verified with the provider, and `NOTIFY_ADMIN_EMAIL` (or an explicitly configured `ADMIN_EMAIL` recipient); alternatively configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, and a recipient. Email delivery is not required for public pages or query persistence.
+3. For a new database only, run the reviewed migration once before deployment; migrations are not run by serverless requests. Run `npm run setup-admin` only when no admin account exists. It updates an existing account's password, so do not rerun it for an existing admin.
 4. Deploy. Vercel detects the exported Express app in `src/app.js` and runs it as a Node.js serverless function; files in `public/` are served from Vercel's CDN. There is no persistent listener or catch-all rewrite. Static portfolio pages remain available if the database is temporarily unavailable, while API endpoints return `503`.
 
 ### Database Backups
-- **Managed PostgreSQL (Supabase / Neon / Render)**: Enable automated daily snapshots and verify point-in-time recovery.
+- **Managed PostgreSQL (Supabase)**: Enable automated daily snapshots and verify point-in-time recovery.
 - **Manual `pg_dump` backup**:
   ```bash
   pg_dump "$DATABASE_URL" --no-owner --no-acl -Fc -f backup-$(date +%Y%m%d).dump

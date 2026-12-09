@@ -53,7 +53,12 @@ function validateQuerySubmission(body) {
     errors.category = 'Please select a valid query category.';
   }
 
-  if (!subject || subject.length < 4 || subject.length > 160) {
+  if (
+    !subject ||
+    subject.length < 4 ||
+    subject.length > 160 ||
+    /[\u0000-\u001f\u007f]/.test(subject)
+  ) {
     errors.subject = 'Please enter a subject (4 to 160 characters).';
   }
 

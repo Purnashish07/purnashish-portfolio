@@ -30,7 +30,12 @@ const runtimeCheck = `
 function runRuntimeCheck(env) {
   const result = spawnSync(process.execPath, ['-e', runtimeCheck], {
     cwd: projectDir,
-    env: { ...process.env, ...env },
+    env: {
+      ...process.env,
+      ALLOWED_ORIGINS: '',
+      SITE_URL: '',
+      ...env
+    },
     encoding: 'utf8'
   });
   assert.equal(result.status, 0, result.stderr);

@@ -155,6 +155,11 @@ async function createQuery({ queryId, fullName, email, category, subject, messag
   return mapQueryRow(row);
 }
 
+async function findQueryByQueryId(queryId) {
+  const row = await queryOne('SELECT * FROM queries WHERE query_id = $1', [queryId]);
+  return mapQueryRow(row);
+}
+
 async function getAdminStats() {
   const row = await queryOne(`
     SELECT
@@ -410,6 +415,7 @@ module.exports = {
   deleteSession,
   purgeExpiredSessions,
   createQuery,
+  findQueryByQueryId,
   getAdminStats,
   listAdminQueries,
   getQueryWithDetails,
