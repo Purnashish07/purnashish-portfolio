@@ -11,19 +11,20 @@ const adminAuthRoutes = require('./routes/adminAuth');
 const adminQueryRoutes = require('./routes/adminQueries');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
+const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
 // Explicit allowlist of public static files so server code, .env, and SQLite DB can NEVER be served.
 const PUBLIC_STATIC_FILES = new Map([
-  ['/', 'index.html'],
-  ['/index.html', 'index.html'],
-  ['/project.html', 'project.html'],
-  ['/projects.js', 'projects.js'],
-  ['/script.js', 'script.js'],
-  ['/styles.css', 'styles.css'],
-  ['/admin', 'admin.html'],
-  ['/admin.html', 'admin.html'],
-  ['/admin.js', 'admin.js'],
-  ['/admin.css', 'admin.css']
+  ['/', path.join(ROOT_DIR, 'index.html')],
+  ['/index.html', path.join(ROOT_DIR, 'index.html')],
+  ['/project.html', path.join(ROOT_DIR, 'project.html')],
+  ['/projects.js', path.join(PUBLIC_DIR, 'projects.js')],
+  ['/script.js', path.join(PUBLIC_DIR, 'script.js')],
+  ['/styles.css', path.join(PUBLIC_DIR, 'styles.css')],
+  ['/admin', path.join(ROOT_DIR, 'admin.html')],
+  ['/admin.html', path.join(ROOT_DIR, 'admin.html')],
+  ['/admin.js', path.join(PUBLIC_DIR, 'admin.js')],
+  ['/admin.css', path.join(PUBLIC_DIR, 'admin.css')]
 ]);
 
 function createApp() {
@@ -68,21 +69,32 @@ function createApp() {
   app.use(express.urlencoded({ extended: false, limit: '64kb' }));
   app.use(cookieParser());
 
-  // Ensure DB & optional bootstrap admin are ready before handling API/page requests
-  app.use(async (req, res, next) => {
-    try {
-      await initDb();
-      await ensureBootstrapAdminIfRequested();
-      next();
-    } catch (err) {
-      next(err);
+  // Keep static portfolio pages available when the database is unavailable.
+  app.use(
+    '/api',
+    async (req, res, next) => {
+      try {
+        if (
+          config.isProduction &&
+          (!config.hasExplicitSessionSecret || config.sessionSecret.length < 32)
+        ) {
+          const err = new Error('SESSION_SECRET must be configured with at least 32 characters in production.');
+          err.status = 503;
+          throw err;
+        }
+        await initDb();
+        await ensureBootstrapAdminIfRequested();
+        next();
+      } catch (err) {
+        next(err);
+      }
     }
-  });
+  );
 
   // Static media assets only
   app.use(
     '/assets',
-    express.static(path.join(ROOT_DIR, 'assets'), {
+    express.static(path.join(PUBLIC_DIR, 'assets'), {
       maxAge: config.isProduction ? '7d' : 0,
       fallthrough: true
     })
@@ -94,14 +106,14 @@ function createApp() {
   app.use('/api/admin', adminQueryRoutes);
 
   // Explicit frontend routes
-  for (const [routePath, filename] of PUBLIC_STATIC_FILES.entries()) {
+  for (const [routePath, filePath] of PUBLIC_STATIC_FILES.entries()) {
     app.get(routePath, (req, res) => {
       if (routePath.startsWith('/admin')) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-      } else if (filename.endsWith('.html') || filename.endsWith('.css') || filename.endsWith('.js')) {
+      } else {
         res.setHeader('Cache-Control', 'no-cache');
       }
-      res.sendFile(path.join(ROOT_DIR, filename));
+      res.sendFile(filePath);
     });
   }
 
@@ -141,4 +153,6 @@ function createApp() {
   return app;
 }
 
-module.exports = { createApp };
+const app = createApp();
+module.exports = app;
+module.exports.createApp = createApp;

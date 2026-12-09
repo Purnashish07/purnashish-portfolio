@@ -4,7 +4,7 @@ A full-stack personal portfolio, private visitor query management system, real e
 
 ## Architecture Overview
 
-- **Frontend**: Semantic HTML5, responsive dark charcoal/electric-blue/violet CSS (`styles.css`, `admin.css`), vanilla JavaScript (`script.js`, `projects.js`, `admin.js`), and the integrated 3D semi-realistic developer avatar (`assets/avatar-3d.webp` & `assets/avatar-3d.jpg`).
+- **Frontend**: Semantic HTML5, responsive dark charcoal/electric-blue/violet CSS (`public/styles.css`, `public/admin.css`), vanilla JavaScript (`public/script.js`, `public/projects.js`, `public/admin.js`), and the integrated 3D semi-realistic developer avatar (`public/assets/avatar-3d.webp` & `public/assets/avatar-3d.jpg`).
 - **Backend (`src/`, `server.js`)**: Express 5 REST API with Helmet CSP/security headers, strict CORS allowlisting, rate limiting, `scrypt` password hashing, HTTP-only session cookies, and CSRF token protection.
 - **Database (`db/migrations/001_init.sql`, `src/db/index.js`)**:
   - **Production**: PostgreSQL (`DATABASE_URL`, e.g., Supabase, Neon, Render, or Railway PostgreSQL), plus optional Supabase RLS policies (`db/supabase-rls.sql`).
@@ -16,7 +16,7 @@ A full-stack personal portfolio, private visitor query management system, real e
 ## Local Development Setup
 
 ### Prerequisites
-- Node.js `>= 22.5.0` (tested on `v24.17.0`)
+- Node.js `24.x` (tested on `v24.17.0`)
 
 ### 1. Install dependencies
 ```bash
@@ -121,11 +121,15 @@ EMAIL_FROM=Purnashish Atroliya <purnashatroliya0116@gmail.com>
    npm run setup-admin
    ```
 
-### Option 2: Vercel (`vercel.json` + `api/index.js` included)
+### Option 2: Vercel
 1. Import the project into Vercel.
-2. Add the same production environment variables (`DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `SITE_URL`, `ALLOWED_ORIGINS`, `RESEND_API_KEY`, `EMAIL_FROM`).
-3. Run `npm run migrate` and `npm run setup-admin` once against your `DATABASE_URL`.
-4. Deploy! `vercel.json` routes `/`, `/admin`, `/projects/*`, and `/api/*` through `api/index.js`.
+2. Select Node.js 24 (also pinned by `package.json`) and configure variables under **Project Settings → Environment Variables**:
+   - Required: `DATABASE_URL` (PostgreSQL connection string; for Supabase/Vercel use its shared transaction-pooler URL from **Connect → Transaction pooler**, typically port `6543`) and `SESSION_SECRET` (random, at least 32 characters; 64+ recommended). Set `NODE_ENV=production` for Production and Preview.
+   - Recommended: `ADMIN_EMAIL` (authorized admin identity), `SITE_URL` (final HTTPS site URL), and `ALLOWED_ORIGINS` (comma-separated trusted browser origins, including `SITE_URL` if cross-origin browser access is needed).
+   - Optional: `DATABASE_SSL` (production connections always use TLS), `SESSION_TTL_HOURS`, and `ADMIN_BOOTSTRAP_PASSWORD` (one-time initial account creation; remove after bootstrap).
+   - Optional email: `RESEND_API_KEY` with `EMAIL_FROM`, or SMTP settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM`. Query persistence does not depend on email delivery.
+3. Before the first deployment, run `npm run migrate` against the configured PostgreSQL database. Migrations are not run by serverless requests. Run `npm run setup-admin` if you are not using the one-time bootstrap password.
+4. Deploy. Vercel detects the exported Express app in `src/app.js` and runs it as a Node.js serverless function; files in `public/` are served from Vercel's CDN. There is no persistent listener or catch-all rewrite. Static portfolio pages remain available if the database is temporarily unavailable, while API endpoints return `503`.
 
 ### Database Backups
 - **Managed PostgreSQL (Supabase / Neon / Render)**: Enable automated daily snapshots and verify point-in-time recovery.
@@ -138,7 +142,7 @@ EMAIL_FROM=Purnashish Atroliya <purnashatroliya0116@gmail.com>
 
 ## Security & Privacy Highlights
 
-- **Explicit Static Allowlist**: `server.js` / `src/app.js` only serves explicit public frontend files and `/assets` — `server.js`, `.env`, `src/`, `db/`, and SQLite files can never be requested over HTTP.
+- **Explicit Static Allowlist**: `src/app.js` serves explicit HTML routes, while `public/` contains only browser-safe assets; `server.js`, `.env`, `src/`, `db/`, and SQLite files are not exposed as static files.
 - **Private-by-Default Queries**: Every submitted query is private (`public_qna` is a separate curated table). Public Q&A responses never expose `full_name`, `email`, or `original_query_id`.
 - **Auth & CSRF**: `scrypt` salted password hashes, constant-time token verification (`crypto.timingSafeEqual`), HMAC-SHA256 hashed DB session tokens in `HttpOnly; SameSite=Lax; Secure` cookies, and per-session CSRF tokens on all admin mutations.
 - **Abuse Controls**: IP rate limiting on `/api/queries` and `/api/admin/login`, honeypot spam field, and strict server-side length/format validation.

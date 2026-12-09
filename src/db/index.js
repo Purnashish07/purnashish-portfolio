@@ -113,19 +113,34 @@ async function initDb() {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
+    if (config.isProduction && !config.databaseUrl) {
+      const err = new Error('DATABASE_URL is required when NODE_ENV=production.');
+      err.status = 503;
+      throw err;
+    }
     if (getDbMode() === 'postgres') {
       const { Pool } = require('pg');
+      const sslRequired = config.isProduction || config.databaseSsl;
+      let connectionString = config.databaseUrl;
+      if (sslRequired) {
+        const connectionUrl = new URL(connectionString);
+        for (const key of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat']) {
+          connectionUrl.searchParams.delete(key);
+        }
+        connectionString = connectionUrl.toString();
+      }
       pgPool = new Pool({
-        connectionString: config.databaseUrl,
-        ssl: config.databaseSsl || /sslmode=require/i.test(config.databaseUrl)
-          ? { rejectUnauthorized: false }
-          : undefined
+        connectionString,
+        ssl: sslRequired || /sslmode=require/i.test(config.databaseUrl) ? true : undefined,
+        max: 1,
+        connectionTimeoutMillis: 5000,
+        idleTimeoutMillis: 10000,
+        allowExitOnIdle: true
       });
-      const migrationSql = fs.readFileSync(
-        path.resolve(__dirname, '../../db/migrations/001_init.sql'),
-        'utf8'
-      );
-      await pgPool.query(migrationSql);
+      pgPool.on('error', (err) => {
+        console.error('[Database Pool Error]', { message: err.message, code: err.code });
+      });
+      await pgPool.query('SELECT 1');
     } else {
       const { DatabaseSync } = require('node:sqlite');
       const dir = path.dirname(config.sqlitePath);
@@ -134,9 +149,61 @@ async function initDb() {
       sqliteDb.exec(SQLITE_SCHEMA);
     }
     initialized = true;
-  })();
+  })().catch(async (err) => {
+    initialized = false;
+    if (getDbMode() === 'postgres' && !err.status) {
+      err.status = 503;
+    }
+    if (pgPool) {
+      const failedPool = pgPool;
+      pgPool = null;
+      try {
+        await failedPool.end();
+      } catch (closeError) {
+        console.error('[Database Pool Close Error]', {
+          message: closeError.message,
+          code: closeError.code
+        });
+      }
+    }
+    if (sqliteDb) {
+      sqliteDb.close();
+      sqliteDb = null;
+    }
+    initPromise = null;
+    throw err;
+  });
 
   return initPromise;
+}
+
+async function migrateDb() {
+  await initDb();
+  if (getDbMode() !== 'postgres') return;
+
+  const migrationSql = fs.readFileSync(
+    path.resolve(__dirname, '../../db/migrations/001_init.sql'),
+    'utf8'
+  );
+  const client = await pgPool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1, $2)', [74192, 1]);
+    await client.query(migrationSql);
+    await client.query('COMMIT');
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      console.error('[Database Migration Rollback Error]', {
+        message: rollbackError.message,
+        code: rollbackError.code
+      });
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 /**
@@ -190,6 +257,7 @@ async function closeDb() {
 
 module.exports = {
   initDb,
+  migrateDb,
   query,
   queryOne,
   closeDb,

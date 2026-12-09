@@ -1,7 +1,7 @@
-const { initDb, closeDb, getDbMode } = require('../src/db');
+const { migrateDb, closeDb, getDbMode } = require('../src/db');
 
 async function main() {
-  await initDb();
+  await migrateDb();
   console.log(`Database schema verified and migrated (${getDbMode()}).`);
 }
 

@@ -1,7 +1,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const repo = require('../db/repositories');
-const { getDbMode } = require('../db');
+const { getDbMode, query } = require('../db');
 const { getEmailConfigurationStatus, sendNewQueryAdminNotification } = require('../services/email');
 const { generatePrefixedId, validateQuerySubmission, cleanString } = require('../utils/validation');
 const { config } = require('../config/env');
@@ -20,6 +20,7 @@ const querySubmissionLimiter = rateLimit({
 
 router.get('/health', async (req, res, next) => {
   try {
+    await query('SELECT 1');
     const emailStatus = getEmailConfigurationStatus();
     res.json({
       ok: true,
@@ -27,6 +28,7 @@ router.get('/health', async (req, res, next) => {
       emailConfigured: emailStatus.configured
     });
   } catch (err) {
+    err.status = 503;
     next(err);
   }
 });

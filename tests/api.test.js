@@ -78,6 +78,14 @@ test('Public pages load and backend source files are never exposed statically', 
   const caseStudy = await req('/project.html?id=sathi');
   assert.equal(caseStudy.status, 200);
 
+  const stylesheet = await req('/styles.css');
+  assert.equal(stylesheet.status, 200);
+  assert.match(stylesheet.headers.get('content-type'), /text\/css/);
+
+  const avatar = await req('/assets/avatar-3d.webp');
+  assert.equal(avatar.status, 200);
+  assert.match(avatar.headers.get('content-type'), /image\/webp/);
+
   const adminPage = await req('/admin');
   assert.equal(adminPage.status, 200);
   assert.match(adminPage.text, /Private Admin Dashboard/);
