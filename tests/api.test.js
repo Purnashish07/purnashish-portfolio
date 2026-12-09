@@ -90,6 +90,15 @@ test('Public pages load and backend source files are never exposed statically', 
   assert.equal(adminPage.status, 200);
   assert.match(adminPage.text, /Private Admin Dashboard/);
 
+  const adminHtmlPage = await req('/admin.html');
+  assert.equal(adminHtmlPage.status, 200);
+  assert.match(adminHtmlPage.text, /Private Admin Dashboard/);
+
+  for (const assetPath of ['/admin.css', '/admin.js', '/projects.js', '/script.js']) {
+    const asset = await req(assetPath);
+    assert.equal(asset.status, 200, `${assetPath} should be available`);
+  }
+
   // Ensure backend code & env files cannot be downloaded
   const serverJsRes = await req('/server.js');
   assert.equal(serverJsRes.status, 404);

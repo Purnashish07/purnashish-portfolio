@@ -15,16 +15,16 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
 // Explicit allowlist of public static files so server code, .env, and SQLite DB can NEVER be served.
 const PUBLIC_STATIC_FILES = new Map([
-  ['/', path.join(ROOT_DIR, 'index.html')],
-  ['/index.html', path.join(ROOT_DIR, 'index.html')],
-  ['/project.html', path.join(ROOT_DIR, 'project.html')],
-  ['/projects.js', path.join(PUBLIC_DIR, 'projects.js')],
-  ['/script.js', path.join(PUBLIC_DIR, 'script.js')],
-  ['/styles.css', path.join(PUBLIC_DIR, 'styles.css')],
-  ['/admin', path.join(ROOT_DIR, 'admin.html')],
-  ['/admin.html', path.join(ROOT_DIR, 'admin.html')],
-  ['/admin.js', path.join(PUBLIC_DIR, 'admin.js')],
-  ['/admin.css', path.join(PUBLIC_DIR, 'admin.css')]
+  ['/', { file: 'index.html', root: PUBLIC_DIR }],
+  ['/index.html', { file: 'index.html', root: PUBLIC_DIR }],
+  ['/project.html', { file: 'project.html', root: PUBLIC_DIR }],
+  ['/projects.js', { file: 'projects.js', root: PUBLIC_DIR }],
+  ['/script.js', { file: 'script.js', root: PUBLIC_DIR }],
+  ['/styles.css', { file: 'styles.css', root: PUBLIC_DIR }],
+  ['/admin', { file: 'admin.html', root: PUBLIC_DIR }],
+  ['/admin.html', { file: 'admin.html', root: PUBLIC_DIR }],
+  ['/admin.js', { file: 'admin.js', root: PUBLIC_DIR }],
+  ['/admin.css', { file: 'admin.css', root: PUBLIC_DIR }]
 ]);
 
 function createApp() {
@@ -106,20 +106,20 @@ function createApp() {
   app.use('/api/admin', adminQueryRoutes);
 
   // Explicit frontend routes
-  for (const [routePath, filePath] of PUBLIC_STATIC_FILES.entries()) {
+  for (const [routePath, { file, root }] of PUBLIC_STATIC_FILES.entries()) {
     app.get(routePath, (req, res) => {
       if (routePath.startsWith('/admin')) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
       } else {
         res.setHeader('Cache-Control', 'no-cache');
       }
-      res.sendFile(filePath);
+      res.sendFile(file, { root });
     });
   }
 
   // Friendly project case-study route (/projects/sathi -> project.html)
   app.get('/projects/:id', (req, res) => {
-    res.sendFile(path.join(ROOT_DIR, 'project.html'));
+    res.sendFile('project.html', { root: PUBLIC_DIR });
   });
 
   // API 404 fallback
@@ -129,7 +129,7 @@ function createApp() {
 
   // General 404 fallback
   app.use((req, res) => {
-    res.status(404).sendFile(path.join(ROOT_DIR, 'index.html'));
+    res.status(404).sendFile('index.html', { root: PUBLIC_DIR });
   });
 
   // Centralized safe error handler
