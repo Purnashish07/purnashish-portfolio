@@ -25,6 +25,7 @@ const config = {
   siteUrl: (process.env.SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
   databaseUrl: (process.env.DATABASE_URL || '').trim(),
   databaseSsl: process.env.DATABASE_SSL === 'true',
+  databaseSslCa: (process.env.DATABASE_SSL_CA || '').trim(),
   sqlitePath: path.resolve(
     __dirname,
     '../../',

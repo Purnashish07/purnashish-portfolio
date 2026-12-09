@@ -25,6 +25,11 @@ function getDbMode() {
   return config.databaseUrl ? 'postgres' : 'sqlite';
 }
 
+function getPostgresSslOptions(sslRequired, caCertificate) {
+  if (!sslRequired) return undefined;
+  return caCertificate ? { ca: caCertificate, rejectUnauthorized: true } : true;
+}
+
 const SQLITE_SCHEMA = `
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
@@ -131,7 +136,10 @@ async function initDb() {
       }
       pgPool = new Pool({
         connectionString,
-        ssl: sslRequired || /sslmode=require/i.test(config.databaseUrl) ? true : undefined,
+        ssl: getPostgresSslOptions(
+          sslRequired || /sslmode=require/i.test(config.databaseUrl),
+          config.databaseSslCa
+        ),
         max: 1,
         connectionTimeoutMillis: 5000,
         idleTimeoutMillis: 10000,
@@ -261,5 +269,6 @@ module.exports = {
   query,
   queryOne,
   closeDb,
-  getDbMode
+  getDbMode,
+  getPostgresSslOptions
 };

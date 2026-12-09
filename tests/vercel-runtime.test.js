@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
+const { getPostgresSslOptions } = require('../src/db');
 
 const projectDir = path.resolve(__dirname, '..');
 const runtimeCheck = `
@@ -37,6 +38,17 @@ function runRuntimeCheck(env) {
   assert.ok(match, result.stdout);
   return JSON.parse(match[1]);
 }
+
+test('PostgreSQL TLS verifies connections with a configured root CA', () => {
+  const caCertificate = '-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----';
+
+  assert.deepEqual(getPostgresSslOptions(true, caCertificate), {
+    ca: caCertificate,
+    rejectUnauthorized: true
+  });
+  assert.equal(getPostgresSslOptions(true, ''), true);
+  assert.equal(getPostgresSslOptions(false, ''), undefined);
+});
 
 test('Production static pages remain available when PostgreSQL is not configured', () => {
   const result = runRuntimeCheck({
