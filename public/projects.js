@@ -106,30 +106,31 @@ window.PORTFOLIO_PROJECTS = [
     mark: "AG"
   },
   {
-    id: "projectpilot",
-    name: "ProjectPilot",
-    category: "fullstack",
-    type: "FULL STACK / TEAM SAAS",
-    statusLabel: "Internship Full-Stack Build",
+    id: "aquapredict",
+    name: "AquaPredict AI",
+    category: "ai",
+    type: "AI / ENVIRONMENTAL INTELLIGENCE",
+    statusLabel: "Prototype / Synthetic Data",
     summary:
-      "An AI-assisted project intelligence and team management platform with realtime collaboration and analytics.",
+      "A Flask-based water-purifier monitoring prototype with demo readings, SQLite storage, rule-based alerts, and experimental Random Forest filter-health predictions.",
     detail:
-      "ProjectPilot combines workspace, project, task, and team management with realtime collaboration, analytics, notifications, and an optional AI planning layer. The repository lists a React + TypeScript + Vite frontend, Node.js + Express + Socket.IO backend, and PostgreSQL.",
+      "AquaPredict AI is a Python and Flask proof of concept for monitoring water-purifier operating patterns. Its public repository documents a dashboard for flow, TDS, pressure, cumulative volume, reading history, and rule-based alerts, backed by SQLite. It also includes experimental Random Forest filter-health classification, feature-importance explainability, JSON APIs, CSV export, and a starter ESP32 ingestion example.",
     problem:
-      "Small engineering teams need unified workspace, task tracking, realtime status synchronization, and project visibility without heavy enterprise overhead.",
+      "Water-purifier monitoring prototypes need a clear way to store sensor readings, surface threshold-based alerts, and explore filter-health predictions without presenting experimental estimates as verified safety conclusions.",
     solution:
-      "Develop a full-stack team workspace combining task boards, Socket.IO realtime updates, notifications, analytics views, and an optional AI planning helper.",
+      "Create a Flask dashboard and API that stores readings in SQLite, generates demo data for local exploration, evaluates rule-based alerts, and exposes an experimental Random Forest prediction and feature-importance view.",
     features: [
-      "Multi-workspace, project, task, and team role management",
-      "Realtime collaboration and live notifications powered by Socket.IO",
-      "Project progress analytics and activity views",
-      "Optional AI planning layer layered cleanly over PostgreSQL persistence"
+      "Dashboard for flow, TDS, pressure, cumulative volume, reading history, and rule-based alerts",
+      "SQLite-backed storage with JSON APIs for summary, readings, alerts, simulation, ingestion, prediction, explainability, CSV export, and health checks",
+      "Experimental Random Forest classification for Healthy, Degrading, and Critical states with confidence scores",
+      "Global feature-importance visualization and a starter ESP32 JSON-ingestion sketch"
     ],
     implementation:
-      "Structured around a React + TypeScript + Vite client paired with a Node.js, Express, and Socket.IO backend persisted in PostgreSQL.",
-    stack: ["React", "TypeScript", "Node.js", "Express", "Socket.IO", "PostgreSQL"],
-    repo: "https://github.com/Purnashish07/Innoventers-fullstack-internship-week-7-12-projectpilot",
-    mark: "P"
+      "Built around a Flask application factory and SQLite persistence, with a Random Forest classifier loaded through Joblib for experimental inference. The frontend uses HTML, CSS, JavaScript, and Chart.js, while the repository also provides an ESP32 starter sketch for LAN-based JSON ingestion. The included model is trained only on synthetic data and is explicitly not validated for real-world filter diagnosis or water safety.",
+    stack: ["Python", "Flask", "SQLite", "Random Forest", "Chart.js", "ESP32"],
+    repo: "https://github.com/Purnashish07/AquaPredict_AI",
+    demo: "https://aqua-predict-ai-qlyv-alpha.vercel.app/",
+    mark: "A"
   },
   {
     id: "medilens",

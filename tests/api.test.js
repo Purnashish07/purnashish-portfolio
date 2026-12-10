@@ -65,6 +65,14 @@ test('Portfolio pages, assets, and contact links are available', async () => {
 
   const projectsScript = await request('/projects.js');
   assert.equal(projectsScript.status, 200);
+  assert.match(projectsScript.text, /AquaPredict AI/);
+  assert.match(projectsScript.text, /https:\/\/aqua-predict-ai-qlyv-alpha\.vercel\.app\//);
+  assert.doesNotMatch(projectsScript.text, /ProjectPilot|projectpilot/i);
+
+  const scrollScript = await request('/scroll.js');
+  assert.equal(scrollScript.status, 200);
+  assert.match(scrollScript.text, /history\.scrollRestoration\s*=\s*['"]manual['"]/);
+  assert.match(scrollScript.text, /window\.scrollTo/);
 
   const script = await request('/script.js');
   assert.equal(script.status, 200);

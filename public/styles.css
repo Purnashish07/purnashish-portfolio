@@ -340,6 +340,7 @@ nav a:hover,
   display: grid;
   place-items: center;
   position: relative;
+  overflow: hidden;
 }
 
 .avatar-shell {

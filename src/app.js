@@ -14,6 +14,7 @@ const PUBLIC_STATIC_FILES = new Map([
   ['/project.html', { file: 'project.html', root: PUBLIC_DIR }],
   ['/projects.js', { file: 'projects.js', root: PUBLIC_DIR }],
   ['/script.js', { file: 'script.js', root: PUBLIC_DIR }],
+  ['/scroll.js', { file: 'scroll.js', root: PUBLIC_DIR }],
   ['/styles.css', { file: 'styles.css', root: PUBLIC_DIR }]
 ]);
 
